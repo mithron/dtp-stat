@@ -169,8 +169,9 @@ def dtp_fix_point(request, slug):
 
     geo = {
         "source": [dtp.point.coords[1], dtp.point.coords[0]],
-        "geocode": [geocode_point_data['lat'], geocode_point_data['long']]
     }
+    if geocode_point_data:
+        geo["geocode"] = [geocode_point_data['lat'], geocode_point_data['long']]
 
     if is_moderator:
         coordinates_tickets = dtp.ticket_set.filter(status="new", category="fix_point")

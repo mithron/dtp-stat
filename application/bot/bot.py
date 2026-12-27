@@ -1,8 +1,10 @@
+import asyncio
+from functools import lru_cache
 import requests
 import datetime
 from bs4 import BeautifulSoup
 from application import models
-import pymorphy2
+import pymorphy3
 from PIL import ImageFont
 from PIL import Image
 from PIL import ImageDraw
@@ -14,7 +16,10 @@ import vk_api
 
 
 import locale
-locale.setlocale(locale.LC_TIME, "ru_RU.utf8")
+try:
+    locale.setlocale(locale.LC_TIME, "ru_RU.utf8")
+except locale.Error:
+    pass
 
 import environ
 env = environ.Env()
@@ -33,9 +38,14 @@ def postradali(num):
         return "пострадали"
 
 
+@lru_cache(maxsize=1)
+def _get_morph():
+    return pymorphy3.MorphAnalyzer()
+
+
 def get_word_form(word, number):
-    morph = pymorphy2.MorphAnalyzer()
-    result = morph.parse(word)[0].make_agree_with_number(int(number)).word
+    morph = _get_morph()
+    result = morph.parse(word)[0].make_agree_with_number(abs(int(number))).word
     if result == "людей":
         return "человек"
     return result
@@ -53,7 +63,7 @@ def get_today_data():
         response = requests.get(
             'https://xn--80aebkobnwfcnsfk1e0h.xn--p1ai/',
             timeout=60,
-            proxies={'https': env('PROXY') or None},
+            proxies={'https': env('PROXY', default='') or None},
             headers=headers,
             verify=False	# Если есть проблемы с SSL сертификатами
         )
@@ -140,7 +150,7 @@ def get_today_data():
             # Продолжаем парсинг в случае ошибки БД
 
         # Если дошли сюда - парсим данные
-        data_blocks = block_count.findAll("tr")
+        data_blocks = block_count.find_all("tr")
         print(f"[get_today_data] Found {len(data_blocks)} table rows")
         
         if len(data_blocks) < 6:
@@ -151,11 +161,11 @@ def get_today_data():
             return None
 
         try:
-            crashes_num = str(data_blocks[1].findChildren()[1].text).strip()
-            crashes_deaths = str(data_blocks[2].findChildren()[1].text).strip()
-            crashes_child_deaths = str(data_blocks[3].findChildren()[1].text).strip()
-            crashes_injured = str(data_blocks[4].findChildren()[1].text).strip()
-            crashes_child_injured = str(data_blocks[5].findChildren()[1].text).strip()
+            crashes_num = str(data_blocks[1].find_all()[1].text).strip()
+            crashes_deaths = str(data_blocks[2].find_all()[1].text).strip()
+            crashes_child_deaths = str(data_blocks[3].find_all()[1].text).strip()
+            crashes_injured = str(data_blocks[4].find_all()[1].text).strip()
+            crashes_child_injured = str(data_blocks[5].find_all()[1].text).strip()
             
             print(f"[get_today_data] Extracted data:")
             print(f"  Crashes: {crashes_num}")
@@ -168,7 +178,7 @@ def get_today_data():
             print(f"[get_today_data] ERROR: Data extraction failed: {e}")
             print("[get_today_data] Table structure:")
             for i, row in enumerate(data_blocks):
-                children = row.findChildren()
+                children = row.find_all()
                 print(f"Row {i}: {len(children)} children")
                 for j, child in enumerate(children):
                     print(f"  Child {j}: '{child.text.strip()}'")
@@ -218,7 +228,7 @@ def get_today_data():
 
 
 def generate_text(data, post_type):
-    morph = pymorphy2.MorphAnalyzer()
+    morph = _get_morph()
     if post_type == "today_post":
         return (data['string_date'] + ", " + data['weekday'] + ", в ДТП " + pogibli(data['crashes_deaths']) + " " + data[
             'crashes_deaths'] + " " + get_word_form("человек", data['crashes_deaths']))
@@ -230,13 +240,19 @@ def generate_text(data, post_type):
         "За " + morph.parse(data['date'].strftime("%B"))[0].inflect({'nomn'}).word + " в ДТП " + pogibli(data['crashes_deaths']) + " " + data['crashes_deaths'] + " "  + get_word_form("человек", data['crashes_deaths']))
 
 
+def _text_size(draw, text, font):
+    width = int(round(draw.textlength(text, font=font)))
+    bbox = draw.textbbox((0, 0), text, font=font)
+    return width, bbox[3]
+
+
 def make_img(source):
     img = Image.open(os.path.dirname(os.path.abspath(__file__)) + "/template.png").convert('RGBA')
     W, H = (1138, 630)
 
     logo = Image.open(os.path.dirname(os.path.abspath(__file__)) + "/logo.png").convert('RGBA')
     logo_w, logo_h = logo.size
-    logo = logo.resize((int(logo_w/2.3),int(logo_h/2.3)), Image.ANTIALIAS)
+    logo = logo.resize((int(logo_w/2.3),int(logo_h/2.3)), Image.Resampling.LANCZOS)
     logo_w, logo_h = logo.size
     #logo.show()
 
@@ -254,24 +270,24 @@ def make_img(source):
 
     # number
     text = source['crashes_deaths']
-    w, h = draw.textsize(text, font=number_font)
+    w, h = _text_size(draw, text, font=number_font)
     draw.text((crashes_deaths_ratio - w / 2, -0.02*H), text, (253, 0, 0), font=number_font)
 
     # text first line
     text = get_word_form("человек", source['crashes_deaths']) + " " + pogibli(source['crashes_deaths']) + " в ДТП"
-    w, h = draw.textsize(text, font=text_font)
+    w, h = _text_size(draw, text, font=text_font)
     draw.text((crashes_deaths_ratio - w / 2, 0.55*H), text, (255, 255, 255), font=text_font)
 
     # text second line
     text = "на дорогах России "
-    w_text, h_text = draw.textsize(text, font=text_font)
-    w, h = draw.textsize(text + source['string_date'], font=text_font)
+    w_text, h_text = _text_size(draw, text, font=text_font)
+    w, h = _text_size(draw, text + source['string_date'], font=text_font)
     w_coord = crashes_deaths_ratio - w / 2
     h_coord = 0.65 * H
     draw.text((w_coord, h_coord), text, (255, 255, 255), font=text_font)
 
     text = " " + source['string_date'] + " "
-    w_string, h_string = draw.textsize(text, font=text_font)
+    w_string, h_string = _text_size(draw, text, font=text_font)
     draw.rectangle(((w_coord + w_text, h_coord*1.01),(w_coord + w_text + w_string, (h_coord + h)*1.01)), fill="white")
     draw.text((w_coord + w_text, 0.65 * H), text, (0, 0, 0), font=text_font)
 
@@ -280,7 +296,7 @@ def make_img(source):
     img.paste(logo, (int(0.09*W), low_line, int(int(0.09*W) + logo_w), int(low_line + logo_h)), logo)
 
     text = "гибдд.рф, " + source['date'].strftime("%Y")
-    w, h = draw.textsize(text, font=low_line_font)
+    w, h = _text_size(draw, text, font=low_line_font)
     draw.text((crashes_deaths_ratio - w / 2, low_line*0.98), text, (56,56,56), font=low_line_font)
 
     text = "dtp-stat.ru"
@@ -292,7 +308,7 @@ def make_img(source):
 def send_tweet(text):
     consumer_key = env('TWITTER_CONSUMER_KEY')
     consumer_secret = env('TWITTER_CONSUMER_SECRET')
-    auth = tweepy.OAuthHandler(consumer_key, consumer_secret)
+    auth = tweepy.OAuth1UserHandler(consumer_key, consumer_secret)
     access_token = env('TWITTER_CONSUMER_TOKEN')
     access_token_secret = env('TWITTER_CONSUMER_TOKEN_SECRET')
     auth.set_access_token(access_token, access_token_secret)
@@ -310,6 +326,19 @@ def send_tweet(text):
     apiNew.create_tweet(text=text, media_ids=[media.media_id])
 
 
+async def _send_telegram_photo(bot, channels, photo_path, text):
+    async with bot:
+        with open(photo_path, 'rb') as photo:
+            for channel in channels:
+                print(f"[send_telegram_post] Отправка фото в канал/чат: {channel}")
+                try:
+                    await bot.send_photo(chat_id=channel, photo=photo, caption=text)
+                    print(f"[send_telegram_post] Успешно отправлено в {channel}")
+                except Exception as e:
+                    print(f"[send_telegram_post] Ошибка при отправке в {channel}: {e}")
+                photo.seek(0)
+
+
 def send_telegram_post(text):
     bot = telegram.Bot(token=env('TELEGRAM_TOKEN'))
 
@@ -317,18 +346,9 @@ def send_telegram_post(text):
     print(f"[send_telegram_post] TELEGRAMM_CHANNELS = {channels_str}")
 
     channels = [ch.strip() for ch in channels_str.split(';') if ch.strip()]
-
     photo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "img.png")
 
-    with open(photo_path, 'rb') as photo:
-        for channel in channels:
-            print(f"[send_telegram_post] Отправка фото в канал/чат: {channel}")
-            try:
-                bot.sendPhoto(channel, photo, caption=text)
-                print(f"[send_telegram_post] Успешно отправлено в {channel}")
-            except Exception as e:
-                print(f"[send_telegram_post] Ошибка при отправке в {channel}: {e}")
-            photo.seek(0)
+    asyncio.run(_send_telegram_photo(bot, channels, photo_path, text))
 
 
 def send_vk_post(text):

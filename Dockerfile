@@ -1,6 +1,6 @@
-FROM python:3.8-bullseye
+FROM python:3.12-slim-bookworm
 LABEL org.opencontainers.image.source=https://github.com/dtpstat/dtp-stat
-ENV PYTHONDONTWRITEBYTECODE 1
+ENV PYTHONDONTWRITEBYTECODE=1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
   binutils \
@@ -17,8 +17,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 COPY Pipfile Pipfile
 COPY Pipfile.lock Pipfile.lock
-RUN pip3 install pipenv --no-cache-dir \
-    && pipenv install --deploy --system --ignore-pipfile \
+ARG INSTALL_DEV=false
+RUN pip install --no-cache-dir pipenv==2026.18.0 \
+    && if [ "$INSTALL_DEV" = "true" ]; then \
+         pipenv install --dev --deploy --system --ignore-pipfile; \
+       else \
+         pipenv install --deploy --system --ignore-pipfile; \
+       fi \
     && pipenv --clear && rm -rf $(pip cache dir)
 COPY . .
 

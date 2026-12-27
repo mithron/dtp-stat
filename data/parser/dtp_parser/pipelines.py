@@ -1,5 +1,3 @@
-import logging
-
 import django
 
 django.setup()
@@ -15,7 +13,7 @@ class DtpParserPipeline(object):
         try:
             p.add_dtp_record(item)
         except Exception as e:
-            spider.log(e, logging.ERROR)
+            spider.logger.error(e)
 
 
 class RegionParserPipeline(object):

@@ -67,20 +67,26 @@ def geocoder_here(address=None, coords=None):
     api_key = settings.HERE_TOKEN
     response = None
 
-    if address:
-        geocoderApi = herepy.GeocoderApi(api_key)
-        response = geocoderApi.free_form(address).as_dict()
-    elif coords:
-        geocoderReverseApi = herepy.GeocoderReverseApi(api_key)
-        response = geocoderReverseApi.retrieve_addresses(coords).as_dict()
+    try:
+        if address:
+            geocoderApi = herepy.GeocoderApi(api_key)
+            response = geocoderApi.free_form(address).as_dict()
+        elif coords:
+            geocoderReverseApi = herepy.GeocoderReverseApi(api_key)
+            response = geocoderReverseApi.retrieve_addresses(coords).as_dict()
+    except Exception as e:
+        log.error('geocoder_here error: %s', e)
+        return None
 
     if response:
-        return {
-            'lat': response['Response']['View'][0]['Result'][0]['Location']['NavigationPosition'][0]['Latitude'],
-            "long": response['Response']['View'][0]['Result'][0]['Location']['NavigationPosition'][0]['Longitude']
-        }
-    else:
-        return None
+        items = response.get('items') or []
+        if items:
+            position = items[0]['position']
+            return {
+                'lat': position['lat'],
+                'long': position['lng'],
+            }
+    return None
 
 
 def geocode(dtp):

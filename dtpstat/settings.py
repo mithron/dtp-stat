@@ -9,16 +9,18 @@ if os.path.exists(ENV_PATH):
     env.read_env(ENV_PATH)
 
 # APP SETTINGS FROM ENV
-ALLOWED_HOSTS = env('ALLOWED_HOSTS', default=[])
-DEBUG = env('DEBUG', default=False)
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[])
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+DEBUG = env.bool('DEBUG', default=False)
 NEXTJS_BASE_URL = env('NEXTJS_BASE_URL', default='https://dtp-stat-on-nextjs.netlify.app')
-NEXTJS_IFRAME_WITH_COMMENTS = env('NEXTJS_IFRAME_WITH_COMMENTS', default=False)
-NEXTJS_IFRAME_WITH_MAP = env('NEXTJS_IFRAME_WITH_MAP', default=False)
+NEXTJS_IFRAME_WITH_COMMENTS = env.bool('NEXTJS_IFRAME_WITH_COMMENTS', default=False)
+NEXTJS_IFRAME_WITH_MAP = env.bool('NEXTJS_IFRAME_WITH_MAP', default=False)
 SECRET_KEY = env('SECRET_KEY')
 YANDEX_TOKEN = env('YANDEX_TOKEN')
 HERE_TOKEN = env('HERE_TOKEN')
 PRODUCTION_HOST = env('PRODUCTION_HOST', default='dtp-stat.ru')
-PROXY_LIST = env('PROXY_LIST', default=[])
+PROXY_LIST = env.list('PROXY_LIST', default=[])
 
 
 # Django stuff
@@ -38,17 +40,18 @@ INSTALLED_APPS = [
     'django_filters',
     'ckeditor',
     'ckeditor_uploader',
-    'captcha',
+    'django_recaptcha',
     'allauth',
     'allauth.account',
     'allauth.socialaccount',
     'corsheaders',
     'application.templatetags.tags',
     'constance',
-    'constance.backends.database',
 ]
 
 SITE_ID = 1
+
+DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -60,9 +63,10 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'allauth.account.middleware.AccountMiddleware',
 ]
 
-CORS_ORIGIN_ALLOW_ALL = True
+CORS_ALLOW_ALL_ORIGINS = True
 
 ROOT_URLCONF = 'dtpstat.urls'
 
@@ -141,7 +145,6 @@ REST_FRAMEWORK = {
 LANGUAGE_CODE = 'ru'
 TIME_ZONE = 'UTC'
 USE_I18N = True
-USE_L10N = False
 
 # Supported languages
 from django.utils.translation import gettext_lazy as _
@@ -154,6 +157,8 @@ LANGUAGES = [
 LOCALE_PATHS = [
     os.path.join(BASE_DIR, 'locale'),
 ]
+
+FORMAT_MODULE_PATH = ['dtpstat.formats']
 
 # Language cookie settings
 LANGUAGE_COOKIE_NAME = 'django_language'
@@ -193,7 +198,7 @@ CKEDITOR_CONFIGS = {
 
 STATIC_URL = '/static/'
 STATIC_ROOT = env('STATIC_ROOT')
-if env('STATICFILES_DIRS'):
+if env('STATICFILES_DIRS', default=''):
     STATICFILES_DIRS = [env('STATICFILES_DIRS')]
 
 MEDIA_URL = '/media/'
@@ -201,7 +206,7 @@ MEDIA_ROOT = env('MEDIA_ROOT', default=os.path.join(BASE_DIR, 'media'))
 
 DECIMAL_SEPARATOR="."
 
-SILENCED_SYSTEM_CHECKS = ['captcha.recaptcha_test_key_error']
+SILENCED_SYSTEM_CHECKS = ['django_recaptcha.recaptcha_test_key_error']
 
 RECAPTCHA_PUBLIC_KEY = env('RECAPTCHA_PUBLIC_KEY')
 RECAPTCHA_PRIVATE_KEY = env('RECAPTCHA_PRIVATE_KEY')
@@ -210,8 +215,8 @@ LOGIN_REDIRECT_URL = '/board/'
 ACCOUNT_FORMS = {'signup': 'application.forms.MyCustomSignupForm'}
 ACCOUNT_AUTHENTICATED_LOGIN_REDIRECTS = True
 ACCOUNT_USER_MODEL_EMAIL_FIELD = None
-ACCOUNT_EMAIL_REQUIRED = False
-ACCOUNT_AUTHENTICATION_METHOD = 'username'
+ACCOUNT_SIGNUP_FIELDS = ['username*', 'password1*', 'password2*']
+ACCOUNT_LOGIN_METHODS = {'username'}
 
 if not DEBUG:
     CACHES = {

@@ -78,23 +78,25 @@
     </div>
 </nav>
 
-<script src="https://code.jquery.com/ui/1.13.1/jquery-ui.min.js"></script>
+{% if request.resolver_match.url_name == 'home' %}
+<script src="https://cdn.jsdelivr.net/npm/jquery-ui@1.14.1/dist/jquery-ui.min.js" integrity="sha384-SStJQoPipVtHHnIgUfDI+jTAbSyU+HMbhwt2XRRNpLIRFg9VguopT6Y4+cdOlkqg" crossorigin="anonymous"></script>
 
 <script>
     (function () {
         function makeSearch(term, coords, callback) {
-            url = 'https://autosuggest.search.hereapi.com/v1/autosuggest?at=' + coords + '&lang=ru&apiKey={{ here_token }}&limit=10&q=' + term
+            var url = 'https://autosuggest.search.hereapi.com/v1/autosuggest?at=' + coords + '&lang=ru&apiKey={{ here_token }}&limit=10&q=' + term;
             $.get(url).done(function (data) {
-                options = data.items.map(function (item) {
-                    if ( item.address.label.includes('Россия')) {
+                var options = data.items
+                    .filter(function (item) {
+                        return item.address && item.address.label && item.address.label.includes('Россия');
+                    })
+                    .map(function (item) {
                         return {
                             label: item.title,
                             value: item.title,
                             coords: item.position
-                        }
-                    }
-
-                })
+                        };
+                    });
                 console.log(options);
                 callback(options);
             });
@@ -115,8 +117,8 @@
 
         function goToRegionPage(coords) {
             var url = window.location.href;
-            var url = replaceUrlParam(url, 'center', coords.lat.toString() + ":" + coords.lng.toString());
-            var url = replaceUrlParam(url, 'zoom', '13');
+            url = replaceUrlParam(url, 'center', coords.lat.toString() + ":" + coords.lng.toString());
+            url = replaceUrlParam(url, 'zoom', '13');
             window.location.href = url;
         }
 
@@ -139,3 +141,4 @@
     })();
 
 </script>
+{% endif %}

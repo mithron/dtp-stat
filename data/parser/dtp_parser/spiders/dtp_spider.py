@@ -27,19 +27,20 @@ class DtpSpider(scrapy.Spider):
         "DOWNLOAD_TIMEOUT": 40
     }
 
-    def start_requests(self):
+    async def start(self):
         step_itr = lambda list, step: ((list[start:start + step]) for start in range(0, len(list), step))
         if self.tags == "True":
             tags = models.Tag.objects.filter(is_filter=False)
         else:
             tags = models.Tag.objects.filter(is_filter=True)
+        tag_codes = [code async for code in tags.values_list('code', flat=True)]
         areas = self.area_codes.split(',')
         months = self.dates.split(",")
         print("Started region: %s, months: %d, areas %d " % (self.region_code, len(months),len(areas)))
         for area_code in areas:
             for dates in step_itr(months, 12):
                 dates_str = ','.join([('"MONTHS:' + date + '"') for date in dates])
-                for tag_code in [x.code for x in tags]:
+                for tag_code in tag_codes:
                     payload = dict()
                     payload_data = '{"date":['+dates_str+'],"ParReg":"' + self.region_code + '","order":{"type":"1","fieldName":"dat"},"reg":"' + area_code + '","ind":"' + tag_code + '","st":"1","en":"10000"}'
                     payload["data"] = payload_data

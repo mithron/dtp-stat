@@ -1,8 +1,9 @@
+import asyncio
 import requests
 import datetime
 from bs4 import BeautifulSoup
 from application import models
-import pymorphy2
+import pymorphy3
 from PIL import ImageFont
 from PIL import Image
 from PIL import ImageDraw
@@ -34,7 +35,7 @@ def postradali(num):
 
 
 def get_word_form(word, number):
-    morph = pymorphy2.MorphAnalyzer()
+    morph = pymorphy3.MorphAnalyzer()
     result = morph.parse(word)[0].make_agree_with_number(int(number)).word
     if result == "людей":
         return "человек"
@@ -218,7 +219,7 @@ def get_today_data():
 
 
 def generate_text(data, post_type):
-    morph = pymorphy2.MorphAnalyzer()
+    morph = pymorphy3.MorphAnalyzer()
     if post_type == "today_post":
         return (data['string_date'] + ", " + data['weekday'] + ", в ДТП " + pogibli(data['crashes_deaths']) + " " + data[
             'crashes_deaths'] + " " + get_word_form("человек", data['crashes_deaths']))
@@ -230,13 +231,18 @@ def generate_text(data, post_type):
         "За " + morph.parse(data['date'].strftime("%B"))[0].inflect({'nomn'}).word + " в ДТП " + pogibli(data['crashes_deaths']) + " " + data['crashes_deaths'] + " "  + get_word_form("человек", data['crashes_deaths']))
 
 
+def _text_size(draw, text, font):
+    bbox = draw.textbbox((0, 0), text, font=font)
+    return bbox[2] - bbox[0], bbox[3] - bbox[1]
+
+
 def make_img(source):
     img = Image.open(os.path.dirname(os.path.abspath(__file__)) + "/template.png").convert('RGBA')
     W, H = (1138, 630)
 
     logo = Image.open(os.path.dirname(os.path.abspath(__file__)) + "/logo.png").convert('RGBA')
     logo_w, logo_h = logo.size
-    logo = logo.resize((int(logo_w/2.3),int(logo_h/2.3)), Image.ANTIALIAS)
+    logo = logo.resize((int(logo_w/2.3),int(logo_h/2.3)), Image.Resampling.LANCZOS)
     logo_w, logo_h = logo.size
     #logo.show()
 
@@ -254,24 +260,24 @@ def make_img(source):
 
     # number
     text = source['crashes_deaths']
-    w, h = draw.textsize(text, font=number_font)
+    w, h = _text_size(draw, text, font=number_font)
     draw.text((crashes_deaths_ratio - w / 2, -0.02*H), text, (253, 0, 0), font=number_font)
 
     # text first line
     text = get_word_form("человек", source['crashes_deaths']) + " " + pogibli(source['crashes_deaths']) + " в ДТП"
-    w, h = draw.textsize(text, font=text_font)
+    w, h = _text_size(draw, text, font=text_font)
     draw.text((crashes_deaths_ratio - w / 2, 0.55*H), text, (255, 255, 255), font=text_font)
 
     # text second line
     text = "на дорогах России "
-    w_text, h_text = draw.textsize(text, font=text_font)
-    w, h = draw.textsize(text + source['string_date'], font=text_font)
+    w_text, h_text = _text_size(draw, text, font=text_font)
+    w, h = _text_size(draw, text + source['string_date'], font=text_font)
     w_coord = crashes_deaths_ratio - w / 2
     h_coord = 0.65 * H
     draw.text((w_coord, h_coord), text, (255, 255, 255), font=text_font)
 
     text = " " + source['string_date'] + " "
-    w_string, h_string = draw.textsize(text, font=text_font)
+    w_string, h_string = _text_size(draw, text, font=text_font)
     draw.rectangle(((w_coord + w_text, h_coord*1.01),(w_coord + w_text + w_string, (h_coord + h)*1.01)), fill="white")
     draw.text((w_coord + w_text, 0.65 * H), text, (0, 0, 0), font=text_font)
 
@@ -280,7 +286,7 @@ def make_img(source):
     img.paste(logo, (int(0.09*W), low_line, int(int(0.09*W) + logo_w), int(low_line + logo_h)), logo)
 
     text = "гибдд.рф, " + source['date'].strftime("%Y")
-    w, h = draw.textsize(text, font=low_line_font)
+    w, h = _text_size(draw, text, font=low_line_font)
     draw.text((crashes_deaths_ratio - w / 2, low_line*0.98), text, (56,56,56), font=low_line_font)
 
     text = "dtp-stat.ru"
@@ -310,6 +316,19 @@ def send_tweet(text):
     apiNew.create_tweet(text=text, media_ids=[media.media_id])
 
 
+async def _send_telegram_photo(bot, channels, photo_path, text):
+    async with bot:
+        with open(photo_path, 'rb') as photo:
+            for channel in channels:
+                print(f"[send_telegram_post] Отправка фото в канал/чат: {channel}")
+                try:
+                    await bot.send_photo(chat_id=channel, photo=photo, caption=text)
+                    print(f"[send_telegram_post] Успешно отправлено в {channel}")
+                except Exception as e:
+                    print(f"[send_telegram_post] Ошибка при отправке в {channel}: {e}")
+                photo.seek(0)
+
+
 def send_telegram_post(text):
     bot = telegram.Bot(token=env('TELEGRAM_TOKEN'))
 
@@ -317,18 +336,9 @@ def send_telegram_post(text):
     print(f"[send_telegram_post] TELEGRAMM_CHANNELS = {channels_str}")
 
     channels = [ch.strip() for ch in channels_str.split(';') if ch.strip()]
-
     photo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "img.png")
 
-    with open(photo_path, 'rb') as photo:
-        for channel in channels:
-            print(f"[send_telegram_post] Отправка фото в канал/чат: {channel}")
-            try:
-                bot.sendPhoto(channel, photo, caption=text)
-                print(f"[send_telegram_post] Успешно отправлено в {channel}")
-            except Exception as e:
-                print(f"[send_telegram_post] Ошибка при отправке в {channel}: {e}")
-            photo.seek(0)
+    asyncio.run(_send_telegram_photo(bot, channels, photo_path, text))
 
 
 def send_vk_post(text):

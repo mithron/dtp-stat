@@ -1,6 +1,5 @@
 from django import forms
-from captcha.fields import ReCaptchaField
-from allauth.account.forms import SetPasswordField, PasswordField
+from django_recaptcha.fields import ReCaptchaField
 from django.core.exceptions import ValidationError
 from django.contrib.auth.models import User
 from allauth.account.forms import SignupForm

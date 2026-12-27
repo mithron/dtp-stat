@@ -1,7 +1,6 @@
 import datetime
 import re
 
-import pytz
 from django.contrib.gis.geos import Point
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -22,7 +21,7 @@ def add_dtp_record(item):
         dtp.region = get_object_or_404(models.Region, gibdd_code=area_code, parent_region__gibdd_code=parent_code)
 
     if not dtp.region:
-        log.warn('Регион не найден для ДТП %s' % item['KartId'])
+        log.warning('Регион не найден для ДТП %s' % item['KartId'])
 
 
     dtp.gibdd_latest_check = timezone.now()
@@ -52,8 +51,9 @@ def _process_main_data(item, dtp):
     dtp.dead = item['POG']
 
     # Дата
-    dtp.datetime = pytz.timezone('UTC').localize(
-        datetime.datetime.strptime(item['date'] + " " + item['Time'], '%d.%m.%Y %H:%M'))
+    dtp.datetime = datetime.datetime.strptime(
+        item['date'] + " " + item['Time'], '%d.%m.%Y %H:%M'
+    ).replace(tzinfo=datetime.timezone.utc)
 
 
     dtp.category, created = models.Category.objects.get_or_create(name=item['DTP_V']) if item['DTP_V'] else None

@@ -1,7 +1,6 @@
-version: "3.8"
 services:
   db:
-    image: kartoza/postgis:14-3.3
+    image: postgis/postgis:16-3.4
     environment:
       POSTGRES_PASSWORD: docker
       POSTGRES_USER: docker
@@ -30,12 +29,11 @@ services:
       STATIC_ROOT: '/static'
       MEDIA_ROOT: '/app/media'
       STATICFILES_DIRS: '/code/static'
-      RECAPTCHA_PUBLIC_KEY: test
-      RECAPTCHA_PRIVATE_KEY: test
       DEBUG: 1
       PROJECT_PATH: /code
       ALLOWED_HOSTS: "*"
-      
+      PROXY: ""
+
       HERE_TOKEN: token
       YANDEX_TOKEN: token
       RECAPTCHA_PUBLIC_KEY: key

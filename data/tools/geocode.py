@@ -75,12 +75,14 @@ def geocoder_here(address=None, coords=None):
         response = geocoderReverseApi.retrieve_addresses(coords).as_dict()
 
     if response:
-        return {
-            'lat': response['Response']['View'][0]['Result'][0]['Location']['NavigationPosition'][0]['Latitude'],
-            "long": response['Response']['View'][0]['Result'][0]['Location']['NavigationPosition'][0]['Longitude']
-        }
-    else:
-        return None
+        items = response.get('items') or []
+        if items:
+            position = items[0]['position']
+            return {
+                'lat': position['lat'],
+                'long': position['lng'],
+            }
+    return None
 
 
 def geocode(dtp):

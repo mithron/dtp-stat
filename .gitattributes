@@ -1,1 +1,2 @@
-manage.py text eol=lf # Для корректной работы внутри Docker
+# Для корректной работы внутри Docker
+manage.py text eol=lf

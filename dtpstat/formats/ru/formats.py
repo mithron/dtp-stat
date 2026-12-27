@@ -1,0 +1,3 @@
+DECIMAL_SEPARATOR = '.'
+DATE_FORMAT = 'd.m.Y'
+DATETIME_FORMAT = 'd.m.Y H:i'

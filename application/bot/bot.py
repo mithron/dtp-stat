@@ -1,4 +1,5 @@
 import asyncio
+from functools import lru_cache
 import requests
 import datetime
 from bs4 import BeautifulSoup
@@ -15,7 +16,10 @@ import vk_api
 
 
 import locale
-locale.setlocale(locale.LC_TIME, "ru_RU.utf8")
+try:
+    locale.setlocale(locale.LC_TIME, "ru_RU.utf8")
+except locale.Error:
+    pass
 
 import environ
 env = environ.Env()
@@ -34,9 +38,14 @@ def postradali(num):
         return "пострадали"
 
 
+@lru_cache(maxsize=1)
+def _get_morph():
+    return pymorphy3.MorphAnalyzer()
+
+
 def get_word_form(word, number):
-    morph = pymorphy3.MorphAnalyzer()
-    result = morph.parse(word)[0].make_agree_with_number(int(number)).word
+    morph = _get_morph()
+    result = morph.parse(word)[0].make_agree_with_number(abs(int(number))).word
     if result == "людей":
         return "человек"
     return result
@@ -54,7 +63,7 @@ def get_today_data():
         response = requests.get(
             'https://xn--80aebkobnwfcnsfk1e0h.xn--p1ai/',
             timeout=60,
-            proxies={'https': env('PROXY') or None},
+            proxies={'https': env('PROXY', default='') or None},
             headers=headers,
             verify=False	# Если есть проблемы с SSL сертификатами
         )
@@ -141,7 +150,7 @@ def get_today_data():
             # Продолжаем парсинг в случае ошибки БД
 
         # Если дошли сюда - парсим данные
-        data_blocks = block_count.findAll("tr")
+        data_blocks = block_count.find_all("tr")
         print(f"[get_today_data] Found {len(data_blocks)} table rows")
         
         if len(data_blocks) < 6:
@@ -152,11 +161,11 @@ def get_today_data():
             return None
 
         try:
-            crashes_num = str(data_blocks[1].findChildren()[1].text).strip()
-            crashes_deaths = str(data_blocks[2].findChildren()[1].text).strip()
-            crashes_child_deaths = str(data_blocks[3].findChildren()[1].text).strip()
-            crashes_injured = str(data_blocks[4].findChildren()[1].text).strip()
-            crashes_child_injured = str(data_blocks[5].findChildren()[1].text).strip()
+            crashes_num = str(data_blocks[1].find_all()[1].text).strip()
+            crashes_deaths = str(data_blocks[2].find_all()[1].text).strip()
+            crashes_child_deaths = str(data_blocks[3].find_all()[1].text).strip()
+            crashes_injured = str(data_blocks[4].find_all()[1].text).strip()
+            crashes_child_injured = str(data_blocks[5].find_all()[1].text).strip()
             
             print(f"[get_today_data] Extracted data:")
             print(f"  Crashes: {crashes_num}")
@@ -169,7 +178,7 @@ def get_today_data():
             print(f"[get_today_data] ERROR: Data extraction failed: {e}")
             print("[get_today_data] Table structure:")
             for i, row in enumerate(data_blocks):
-                children = row.findChildren()
+                children = row.find_all()
                 print(f"Row {i}: {len(children)} children")
                 for j, child in enumerate(children):
                     print(f"  Child {j}: '{child.text.strip()}'")
@@ -219,7 +228,7 @@ def get_today_data():
 
 
 def generate_text(data, post_type):
-    morph = pymorphy3.MorphAnalyzer()
+    morph = _get_morph()
     if post_type == "today_post":
         return (data['string_date'] + ", " + data['weekday'] + ", в ДТП " + pogibli(data['crashes_deaths']) + " " + data[
             'crashes_deaths'] + " " + get_word_form("человек", data['crashes_deaths']))
@@ -232,8 +241,9 @@ def generate_text(data, post_type):
 
 
 def _text_size(draw, text, font):
+    width = int(round(draw.textlength(text, font=font)))
     bbox = draw.textbbox((0, 0), text, font=font)
-    return bbox[2] - bbox[0], bbox[3] - bbox[1]
+    return width, bbox[3]
 
 
 def make_img(source):
@@ -298,7 +308,7 @@ def make_img(source):
 def send_tweet(text):
     consumer_key = env('TWITTER_CONSUMER_KEY')
     consumer_secret = env('TWITTER_CONSUMER_SECRET')
-    auth = tweepy.OAuthHandler(consumer_key, consumer_secret)
+    auth = tweepy.OAuth1UserHandler(consumer_key, consumer_secret)
     access_token = env('TWITTER_CONSUMER_TOKEN')
     access_token_secret = env('TWITTER_CONSUMER_TOKEN_SECRET')
     auth.set_access_token(access_token, access_token_secret)

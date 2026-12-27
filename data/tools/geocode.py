@@ -67,12 +67,16 @@ def geocoder_here(address=None, coords=None):
     api_key = settings.HERE_TOKEN
     response = None
 
-    if address:
-        geocoderApi = herepy.GeocoderApi(api_key)
-        response = geocoderApi.free_form(address).as_dict()
-    elif coords:
-        geocoderReverseApi = herepy.GeocoderReverseApi(api_key)
-        response = geocoderReverseApi.retrieve_addresses(coords).as_dict()
+    try:
+        if address:
+            geocoderApi = herepy.GeocoderApi(api_key)
+            response = geocoderApi.free_form(address).as_dict()
+        elif coords:
+            geocoderReverseApi = herepy.GeocoderReverseApi(api_key)
+            response = geocoderReverseApi.retrieve_addresses(coords).as_dict()
+    except Exception as e:
+        log.error('geocoder_here error: %s', e)
+        return None
 
     if response:
         items = response.get('items') or []

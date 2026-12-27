@@ -1,6 +1,7 @@
 {% load static %}
 {% load tags %}
 {% load i18n %}
+{% load l10n %}
 
 <footer>
     <div class="container pt-4">
@@ -14,7 +15,7 @@
             <div class="donate-box col-12 col-lg-6 mb-4">
                 <h3>{% trans "Сбор пожертвований на проект" %}</h3>
                 <div class="progress">
-                    <div class="progress-bar bg-info" role="progressbar" style="width: {{ donate_data.progress }}%;"></div>
+                    <div class="progress-bar bg-info" role="progressbar" style="width: {{ donate_data.progress|unlocalize }}%;"></div>
                 </div>
                 <div class="row justify-content-between ">
                     <div class="col small">{% trans "Собрано:" %}  {% thousand_sep donate_data.paymentsInfo.sum_total %}{% trans "р." %} {% trans "из" %} {% thousand_sep donate_data.paymentsInfo.sum_goal %}{% trans "р." %}</div>

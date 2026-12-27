@@ -4,7 +4,7 @@ verify_ssl = true
 name = "pypi"
 
 [packages]
-gunicorn = ">=25.0,<28"
+gunicorn = ">=27.0,<28"
 Django = ">=5.2,<5.3"
 django-ckeditor = ">=6.7,<7"
 django-cors-headers = ">=4.9,<5"
@@ -14,11 +14,11 @@ django-allauth = {version = ">=65.0,<66", extras = ["socialaccount"]}
 django-filter = ">=26.0,<27"
 django-recaptcha = ">=4.1,<5"
 djangorestframework = ">=3.18,<4"
-drf-serializer-cache = ">=0.3.4,<1"
+drf-serializer-cache = ">=0.3.4,<0.4"
 django-constance = ">=4.6,<5"
 datadog = ">=0.56,<1"
 Pillow = ">=13.0,<14"
-Scrapy = ">=2.13,<3"
+Scrapy = ">=2.20,<2.21"
 beautifulsoup4 = ">=4.14,<5"
 lxml = ">=6.0,<7"
 requests = ">=2.32,<3"

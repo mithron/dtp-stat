@@ -1,7 +1,6 @@
 from django import forms
 from django_recaptcha.fields import ReCaptchaField
 from django.core.exceptions import ValidationError
-from django.contrib.auth.models import User
 from allauth.account.forms import SignupForm
 from application import models
 
@@ -22,8 +21,9 @@ class MyCustomSignupForm(SignupForm):
     def clean(self):
         cleaned_data = super().clean()
         username = cleaned_data.get("username")
-        if username not in [x.username for x in models.Moderator.objects.all()]:
+        if username and not models.Moderator.objects.filter(username=username).exists():
             raise ValidationError('Вас нет в списке модераторов. Если вы хотите стать им в своем регионе, напишите нам на почту info@dtp-stat.ru')
+        return cleaned_data
 
     def save(self, request):
         user = super(MyCustomSignupForm, self).save(request)

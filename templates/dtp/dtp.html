@@ -2,12 +2,13 @@
 
 {% load static %}
 {% load i18n %}
+{% load l10n %}
 
 {% block meta-tags %}
     <meta property="og:title" content="{% trans 'ДТП' %} {{ dtp.category.name }} {% trans 'по адресу' %} {{ dtp.address| default_if_none:"неустановленному" }}">
     <meta property="og:description" content="{{ dtp.datetime|date:'d.m.Y' }} {% trans 'в' %} {{ dtp.datetime|date:'H:i' }} {% trans 'произошло ДТП по адресу' %} {{ dtp.address| default_if_none:"неустановленному" }}.">
-    <meta name="description" content="og:description" content="{{ dtp.datetime|date:'d.m.Y' }} {% trans 'в' %} {{ dtp.datetime|date:'H:i' }} {% trans 'произошло ДТП по адресу' %} {{ dtp.address| default_if_none:"неустановленному" }}. {% trans 'Место отображено на карте' %}.">
-    <meta property="og:image" content="https://api.mapbox.com/styles/v1/piromant/cksbfibfhiveb17pljm5rp24i/static/url-https%3A%2F%2Fdtp-stat.ru%2Fstatic%2Fscheme%2Fmarker%2F{% if dtp.scheme and dtp.scheme != "150" %}{{ dtp.scheme }}{% else %}empty{% endif %}.png({{ dtp.point.0 }},{{ dtp.point.1 }})/{{ dtp.point.0 }},{{ dtp.point.1 }},11,0,60/600x350@2x?logo=false&access_token=pk.eyJ1IjoiaXNodW1pbGluIiwiYSI6ImNrZ3l3Z2pzMTB4dHcycXFoOXMwMjdqamoifQ.OXqhHnGXrwiGue3i3pLUYg"/>
+    <meta name="description" content="{{ dtp.datetime|date:'d.m.Y' }} {% trans 'в' %} {{ dtp.datetime|date:'H:i' }} {% trans 'произошло ДТП по адресу' %} {{ dtp.address| default_if_none:"неустановленному" }}. {% trans 'Место отображено на карте' %}.">
+    <meta property="og:image" content="https://api.mapbox.com/styles/v1/piromant/cksbfibfhiveb17pljm5rp24i/static/url-https%3A%2F%2Fdtp-stat.ru%2Fstatic%2Fscheme%2Fmarker%2F{% if dtp.scheme and dtp.scheme != "150" %}{{ dtp.scheme }}{% else %}empty{% endif %}.png({{ dtp.point.0|unlocalize }},{{ dtp.point.1|unlocalize }})/{{ dtp.point.0|unlocalize }},{{ dtp.point.1|unlocalize }},11,0,60/600x350@2x?logo=false&access_token=pk.eyJ1IjoiaXNodW1pbGluIiwiYSI6ImNrZ3l3Z2pzMTB4dHcycXFoOXMwMjdqamoifQ.OXqhHnGXrwiGue3i3pLUYg"/>
     <meta property="og:site_name" content="{% trans 'Карта ДТП' %}" />    
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="600" />
@@ -45,7 +46,7 @@
                 <div class="col-md col-12 pt-3">
                     <div class="map-buttons row justify-content-between">
                         <div class="col-auto">
-                            <a href="{% url "home" %}?center={{ dtp.point.1 }}:{{ dtp.point.0 }}&zoom=15" class="button"
+                            <a href="{% url "home" %}?center={{ dtp.point.1|unlocalize }}:{{ dtp.point.0|unlocalize }}&zoom=15" class="button"
                                target="_blank"><i class="far fa-map"></i> {% trans 'Показать ДТП рядом' %}</a>
                         </div>
                         <div class="col-auto toggle-map d-none" id='toggle-check'>
@@ -278,6 +279,7 @@
 
 
     <script>
+        {% localize off %}
         ymaps.ready(function () {
             var myMap = new ymaps.Map('map', {
                 center: [{{ dtp.point.1 }} +0.0005, {{ dtp.point.0 }}], zoom: 16, controls: []
@@ -315,7 +317,7 @@
             }, function (reason) {
             });
         });
-
+        {% endlocalize %}
 
     </script>
     <script>
@@ -336,32 +338,5 @@
         });
     </script>
 
-
-    <script>
-        $(document).on('click', 'a[href^="#"]', function (e) {
-            if ($(this).attr('data-toggle') !== "collapse") {
-                // target element id
-                var id = $(this).attr('href');
-
-                // target element
-                var $id = $(id);
-                if ($id.length === 0) {
-                    return;
-                }
-
-                // prevent standard hash navigation (avoid blinking in IE)
-                e.preventDefault();
-
-                // top position relative to the document
-                var pos = $(id).offset().top;
-
-                // animated top scrolling
-                $('body, html').animate({scrollTop: pos}, 500);
-            }
-
-
-        });
-
-    </script>
 
 {% endblock %}

@@ -7,19 +7,28 @@ services:
       POSTGRES_DB: dtpstat
     ports:
       - "5431:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docker -d dtpstat"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
     networks:
       - backend
   web:
-    build: .
+    build:
+      context: .
+      args:
+        INSTALL_DEV: "true"
     ports:
       - "5000:5000"
     volumes:
         - .:/code
         - ./media:/app/media  # Монтирование локальной директории media в контейнер
     working_dir: /code
-    command: sh -c 'sleep 5 && python manage.py runserver 0.0.0.0:5000'
+    command: sh -c 'python manage.py runserver 0.0.0.0:5000'
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     networks:
       - backend
     environment:

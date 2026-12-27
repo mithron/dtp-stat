@@ -3,6 +3,7 @@
 {% load static %}
 {% load tags %}
 {% load i18n %}
+{% load l10n %}
 
 {% block meta-tags %}
     <meta property="og:title" content="{% trans 'Поддержать карту ДТП' %}">
@@ -19,7 +20,7 @@
         <div class="donate-box mt-4 mb-4 m-auto">
             <h3 class="text-center">{% trans 'Сбор пожертвований на проект' %}</h3>
             <div class="progress">
-                <div class="progress-bar bg-info" role="progressbar" style="width: {{ donate_data.progress }}%;"></div>
+                <div class="progress-bar bg-info" role="progressbar" style="width: {{ donate_data.progress|unlocalize }}%;"></div>
             </div>
             <div class="row justify-content-between ">
                 <div class="col small">{% trans 'Собрано:' %}  {% thousand_sep donate_data.paymentsInfo.sum_total %}{% trans 'р.' %} {% trans 'из' %} {% thousand_sep donate_data.paymentsInfo.sum_goal %}{% trans 'р.' %}</div>

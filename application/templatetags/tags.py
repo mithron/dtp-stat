@@ -2,8 +2,14 @@ from django import template
 from django.utils.formats import date_format
 
 import datetime
+from functools import lru_cache
 from urllib.parse import urlencode
 import pymorphy3
+
+
+@lru_cache(maxsize=1)
+def _get_morph():
+    return pymorphy3.MorphAnalyzer()
 
 
 register = template.Library()
@@ -35,10 +41,10 @@ def date_standart(value, source_format="%Y-%m-%d", export_format="j E Y года
 
 @register.simple_tag
 def get_word_after_num(word, num):
-    morph = pymorphy3.MorphAnalyzer()
+    morph = _get_morph()
     if num:
         word = morph.parse(word)[0]
-        new_word = word.make_agree_with_number(int(num)).word
+        new_word = word.make_agree_with_number(abs(int(num))).word
         return str(num) + " " + new_word
     else:
         return word

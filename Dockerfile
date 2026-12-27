@@ -17,8 +17,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 COPY Pipfile Pipfile
 COPY Pipfile.lock Pipfile.lock
-RUN pip install --no-cache-dir pipenv \
-    && pipenv install --deploy --system --ignore-pipfile \
+ARG INSTALL_DEV=false
+RUN pip install --no-cache-dir pipenv==2026.18.0 \
+    && if [ "$INSTALL_DEV" = "true" ]; then \
+         pipenv install --dev --deploy --system --ignore-pipfile; \
+       else \
+         pipenv install --deploy --system --ignore-pipfile; \
+       fi \
     && pipenv --clear && rm -rf $(pip cache dir)
 COPY . .
 

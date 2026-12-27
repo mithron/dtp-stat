@@ -10,6 +10,8 @@ if os.path.exists(ENV_PATH):
 
 # APP SETTINGS FROM ENV
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[])
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 DEBUG = env.bool('DEBUG', default=False)
 NEXTJS_BASE_URL = env('NEXTJS_BASE_URL', default='https://dtp-stat-on-nextjs.netlify.app')
 NEXTJS_IFRAME_WITH_COMMENTS = env.bool('NEXTJS_IFRAME_WITH_COMMENTS', default=False)
@@ -155,6 +157,8 @@ LANGUAGES = [
 LOCALE_PATHS = [
     os.path.join(BASE_DIR, 'locale'),
 ]
+
+FORMAT_MODULE_PATH = ['dtpstat.formats']
 
 # Language cookie settings
 LANGUAGE_COOKIE_NAME = 'django_language'
